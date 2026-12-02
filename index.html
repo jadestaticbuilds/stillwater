@@ -36,8 +36,8 @@ body{margin:0;background:#04121f;color:var(--ink);font-family:system-ui,-apple-s
   <button id="lightBtn" type="button">Light · Day</button>
   <button id="soundBtn" type="button">Sound · Off</button>
 </div>
-<!-- stillwater build B9 -->
-<div id="bstamp" style="position:fixed;right:10px;bottom:calc(84px + max(34px,env(safe-area-inset-bottom)));font-size:10px;letter-spacing:.14em;color:rgba(230,255,244,.38);z-index:5;pointer-events:none">B9</div>
+<!-- stillwater build B10 -->
+<div id="bstamp" style="position:fixed;right:10px;bottom:calc(84px + max(34px,env(safe-area-inset-bottom)));font-size:10px;letter-spacing:.14em;color:rgba(230,255,244,.38);z-index:5;pointer-events:none">B10</div>
 <div id="load">FILLING THE TANK…</div>
 <script>
 (function(){
@@ -289,7 +289,7 @@ function frame(ts){
  sorted.forEach(function(f){f.draw()});
  // at night the fish get their own shade pass: dark shapes, not
  // daylight animals pasted onto a glowing reef
- if(lights[lightIdx]==='night'){cx.fillStyle='rgba(2,0,12,0.30)';cx.fillRect(0,0,W,H)}
+ if(lights[lightIdx]==='night'){cx.fillStyle='rgba(2,0,12,0.36)';cx.fillRect(0,0,W,H)}
  // caustic shimmer: two seamless tile layers scrolling against each
  // other by day; at night a single violet layer, UV light in the water
  if(causticTile){
