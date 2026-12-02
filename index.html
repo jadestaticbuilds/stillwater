@@ -90,13 +90,22 @@ var feedUntil=0;
 // the tile is perfectly seamless. It is rendered as a grid of tiles, so
 // no tile edge ever lands on screen (v1 drew one big stretched copy and
 // its hard edge showed as a vertical line on George's phone).
-var causticTile=null;
-function makeCaustics(){var t=document.createElement('canvas');t.width=t.height=256;var g=t.getContext('2d');var s=1234;function rnd(){s=(s*16807)%2147483647;return s/2147483647}for(var i=0;i<70;i++){var x=rnd()*256,y=rnd()*256,r=14+rnd()*44;var gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,'+(0.05+rnd()*0.10)+')');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;for(var ox=-256;ox<=256;ox+=256)for(var oy=-256;oy<=256;oy+=256){g.beginPath();g.arc(x+ox,y+oy,r,0,6.2832);g.fill()}}causticTile=t}
-function drawCausticLayer(ts,ox,oy,alpha){
+var causticTile=null,violetTile=null;
+function makeCaustics(){var t=document.createElement('canvas');t.width=t.height=256;var g=t.getContext('2d');var s=1234;function rnd(){s=(s*16807)%2147483647;return s/2147483647}for(var i=0;i<70;i++){var x=rnd()*256,y=rnd()*256,r=14+rnd()*44;var gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,'+(0.05+rnd()*0.10)+')');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;for(var ox=-256;ox<=256;ox+=256)for(var oy=-256;oy<=256;oy+=256){g.beginPath();g.arc(x+ox,y+oy,r,0,6.2832);g.fill()}}causticTile=t;
+ // Violet copy for the black light night: UV shimmer in the water.
+ var vc=document.createElement('canvas');vc.width=vc.height=256;var vg=vc.getContext('2d');vg.drawImage(t,0,0);vg.globalCompositeOperation='source-atop';vg.fillStyle='rgba(150,84,255,0.88)';vg.fillRect(0,0,256,256);violetTile=vc}
+function drawCausticLayer(tile,ts,ox,oy,alpha){
  var startX=-(((ox%ts)+ts)%ts),startY=-(((oy%ts)+ts)%ts);
  cx.globalAlpha=alpha;
- for(var x=startX;x<W;x+=ts)for(var y=startY;y<H;y+=ts)cx.drawImage(causticTile,x,y,ts,ts);
+ for(var x=startX;x<W;x+=ts)for(var y=startY;y<H;y+=ts)cx.drawImage(tile,x,y,ts,ts);
 }
+// Black light fluorescence plate: the reef re-rendered small, heavily
+// saturated, so at night it can be screened back over the scene. The
+// upscale blur turns the corals' saturated colors into a neon bloom
+// while the dark water and sand contribute almost nothing, which is
+// exactly how a real reef looks under UV: black water, glowing coral.
+var glowPlate=null;
+function makeGlow(){var p=IMG.reef,w=512,h=Math.round(512*p.height/p.width);var c=document.createElement('canvas');c.width=w;c.height=h;var g=c.getContext('2d');try{g.filter='saturate(3.2) brightness(1.45) contrast(1.07)'}catch(e){}g.drawImage(p,0,0,w,h);glowPlate=c}
 // Sun-ray sprite: alpha falls off smoothly across its width (sin^2) and
 // along its length, so a ray has NO hard side edges. v1 drew ray wedges
 // as polygons and their straight borders read as white vertical lines.
@@ -235,6 +244,9 @@ function frame(ts){
  plateTransform(T);
  cx.clearRect(0,0,W,H);
  cx.drawImage(IMG.reef,plate.x,plate.y,plate.w,plate.h);
+ // black light blackout: kill the daylight in the scene first, so the
+ // fluorescence that follows reads as neon on near-black water
+ if(lights[lightIdx]==='night'){cx.fillStyle='rgba(4,0,18,0.34)';cx.fillRect(0,0,W,H)}
  // light rays swaying from the surface (soft sprite, no hard edges)
  if(raySprite){
    cx.save();cx.globalCompositeOperation='screen';
@@ -245,6 +257,14 @@ function frame(ts){
      cx.save();cx.translate(rx,-H*0.04);cx.rotate(tilts[r]+(reduced?0:Math.sin(T*0.09+r*2.1)*0.02));
      cx.drawImage(raySprite,-rw/2,0,rw,H*1.2);cx.restore();
    }
+   cx.restore();
+ }
+ // black light: the fluorescent reef glows under the fish, so the fish
+ // themselves stay dark shapes moving through neon coral
+ if(lights[lightIdx]==='night'&&glowPlate){
+   cx.save();cx.globalCompositeOperation='screen';
+   cx.globalAlpha=reduced?0.62:0.62+0.08*Math.sin(T*0.5);
+   cx.drawImage(glowPlate,plate.x,plate.y,plate.w,plate.h);
    cx.restore();
  }
  // school point drifts on a slow lissajous
@@ -259,12 +279,19 @@ function frame(ts){
  if(turtle)sorted.push(turtle);
  sorted.sort(function(a,b){return a.depth-b.depth});
  sorted.forEach(function(f){f.draw()});
- // caustic shimmer: two seamless tile layers scrolling against each other
- if(causticTile&&lights[lightIdx]!=='night'){
-   cx.save();cx.globalCompositeOperation='overlay';
+ // caustic shimmer: two seamless tile layers scrolling against each
+ // other by day; at night a single violet layer, UV light in the water
+ if(causticTile){
    var ts1=Math.max(W,H)*0.36,ts2=ts1*0.62;
-   drawCausticLayer(ts1,T*7,T*4.3,0.32);
-   drawCausticLayer(ts2,-T*5.1,T*3.1,0.20);
+   cx.save();
+   if(lights[lightIdx]==='night'){
+     cx.globalCompositeOperation='screen';
+     drawCausticLayer(violetTile,ts1,T*7,T*4.3,0.15);
+   }else{
+     cx.globalCompositeOperation='overlay';
+     drawCausticLayer(causticTile,ts1,T*7,T*4.3,0.32);
+     drawCausticLayer(causticTile,ts2,-T*5.1,T*3.1,0.20);
+   }
    cx.restore();
  }
  // marine snow
@@ -286,7 +313,7 @@ function frame(ts){
  cx.restore();
  // lighting grade
  if(lights[lightIdx]==='dusk'){cx.fillStyle='rgba(255,116,32,0.13)';cx.fillRect(0,0,W,H);cx.fillStyle='rgba(10,10,40,0.16)';cx.fillRect(0,0,W,H)}
- if(lights[lightIdx]==='night'){cx.fillStyle='rgba(3,10,48,0.46)';cx.fillRect(0,0,W,H);cx.fillStyle='rgba(20,60,160,0.10)';cx.fillRect(0,0,W,H)}
+ if(lights[lightIdx]==='night'){cx.fillStyle='rgba(6,2,26,0.42)';cx.fillRect(0,0,W,H);cx.fillStyle='rgba(110,10,210,0.10)';cx.fillRect(0,0,W,H)}
  // vignette
  var vg=cx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.42,W/2,H/2,Math.max(W,H)*0.78);
  vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,6,14,0.38)');
@@ -322,7 +349,7 @@ Promise.all(Object.keys(ART).map(function(k){return loadImg(ART[k]).then(functio
  // the portrait reef (near 1:1 pixels, sharp), landscape gets the wide one.
  if(H>W){IMG.reef=IMG.reefP;HOMES=[[0.72,0.76],[0.42,0.57]]}
  Object.keys(IMG).forEach(function(k){if(k!=='reef'&&k!=='reefP')FAR[k]=tinted(IMG[k],0.30)});
- makeCaustics();makeRay();buildCast();buildSnow();ready=true;
+ makeCaustics();makeRay();makeGlow();buildCast();buildSnow();ready=true;
  document.getElementById('load').style.opacity='0';
  setTimeout(function(){document.getElementById('load').remove()},900);
 }).catch(function(){document.getElementById('load').textContent='THE TANK SPRUNG A LEAK. RELOAD TO TRY AGAIN'});
