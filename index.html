@@ -36,8 +36,8 @@ body{margin:0;background:#04121f;color:var(--ink);font-family:system-ui,-apple-s
   <button id="lightBtn" type="button">Light · Day</button>
   <button id="soundBtn" type="button">Sound · Off</button>
 </div>
-<!-- stillwater build B11 -->
-<div id="bstamp" style="position:fixed;right:10px;bottom:calc(84px + max(34px,env(safe-area-inset-bottom)));font-size:10px;letter-spacing:.14em;color:rgba(230,255,244,.38);z-index:5;pointer-events:none">B11</div>
+<!-- stillwater build B12 -->
+<div id="bstamp" style="position:fixed;right:10px;bottom:calc(84px + max(34px,env(safe-area-inset-bottom)));font-size:10px;letter-spacing:.14em;color:rgba(230,255,244,.38);z-index:5;pointer-events:none">B12</div>
 <div id="load">FILLING THE TANK…</div>
 <script>
 (function(){
@@ -240,49 +240,54 @@ function initSound(){
  // Deep water bed: brown noise whose lowpass slowly breathes, so the
  // room tone moves like water instead of humming like a machine.
  var src=AC.createBufferSource();src.buffer=noiseBuffer('brown');src.loop=true;
- var lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=400;lp.Q.value=0.4;
+ var lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=340;lp.Q.value=0.4;
  var g=AC.createGain();g.gain.value=0.5;
  src.connect(lp);lp.connect(g);g.connect(master);src.start();
- var lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=0.05;lg.gain.value=120;lfo.connect(lg);lg.connect(lp.frequency);lfo.start();
- var lfo2=AC.createOscillator(),lg2=AC.createGain();lfo2.frequency.value=0.083;lg2.gain.value=0.13;lfo2.connect(lg2);lg2.connect(g.gain);lfo2.start();
+ var lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=0.03;lg.gain.value=90;lfo.connect(lg);lg.connect(lp.frequency);lfo.start();
+ var lfo2=AC.createOscillator(),lg2=AC.createGain();lfo2.frequency.value=0.045;lg2.gain.value=0.10;lfo2.connect(lg2);lg2.connect(g.gain);lfo2.start();
+ // Slow wave wash: a second noise layer that swells and recedes on a
+ // ~18 second cycle, like distant surf breathing in and out.
+ var ws=AC.createBufferSource();ws.buffer=noiseBuffer('white');ws.loop=true;
+ var wlp=AC.createBiquadFilter();wlp.type='lowpass';wlp.frequency.value=480;
+ var wg=AC.createGain();wg.gain.value=0.05;
+ ws.connect(wlp);wlp.connect(wg);wg.connect(master);ws.start();
+ var lfo3=AC.createOscillator(),lg3=AC.createGain();lfo3.frequency.value=0.055;lg3.gain.value=0.042;lfo3.connect(lg3);lg3.connect(wg.gain);lfo3.start();
  // Air-stone fizz: white noise in a high band, gain fluttering at
  // random, the fine bubble hiss every real tank has.
  var fs=AC.createBufferSource();fs.buffer=noiseBuffer('white');fs.loop=true;
  var bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2900;bp.Q.value=0.7;
- fizzGain=AC.createGain();fizzGain.gain.value=0.014;
+ fizzGain=AC.createGain();fizzGain.gain.value=0.0045;
  fs.connect(bp);bp.connect(fizzGain);fizzGain.connect(master);fs.start();
- (function flutter(){setTimeout(function(){if(AC&&fizzGain)fizzGain.gain.setTargetAtTime(0.008+Math.random()*0.016,AC.currentTime,0.09);flutter()},110+Math.random()*140)})();
- // Bubbles: pitch-rising bloops, singly or in little air-stone streams.
+ (function flutter(){setTimeout(function(){if(AC&&fizzGain)fizzGain.gain.setTargetAtTime(0.002+Math.random()*0.005,AC.currentTime,0.4);flutter()},400+Math.random()*500)})();
+ // Bubbles: rare, soft, pitch-rising bloops, almost always alone.
+ // Zen pacing: several quiet seconds between them, no busy streams.
  (function bubble(){setTimeout(function(){
    if(soundOn){
-     var night=lights[lightIdx]==='night';
-     if(Math.random()<(night?0.16:0.28)){
-       var n=4+Math.floor(Math.random()*5);
-       for(var k=0;k<n;k++)bloop(AC.currentTime+k*(0.06+Math.random()*0.05),0.5+Math.random()*0.5);
-     }else bloop(AC.currentTime,0.7+Math.random()*0.6);
+     bloop(AC.currentTime,0.7+Math.random()*0.6);
+     if(Math.random()<0.15)bloop(AC.currentTime+0.45,0.5+Math.random()*0.4);
    }
    bubble();
- },(0.5+Math.random()*1.9)*(lights[lightIdx]==='night'?1.7:1)*1000)})();
+ },(3.5+Math.random()*5.5)*(lights[lightIdx]==='night'?1.7:1)*1000)})();
 }
 function bloop(t0,size){
  var o=AC.createOscillator(),og=AC.createGain();o.type='sine';
  var f=520-260*size+Math.random()*60;
  o.frequency.setValueAtTime(f,t0);
- o.frequency.exponentialRampToValueAtTime(f*(2.1+Math.random()*0.9),t0+0.10+0.05*size);
- var peak=(0.028+0.03*size)*(lights[lightIdx]==='night'?0.7:1);
- og.gain.setValueAtTime(0,t0);og.gain.linearRampToValueAtTime(peak,t0+0.012);
- og.gain.exponentialRampToValueAtTime(0.0001,t0+0.16+0.06*size);
- o.connect(og);og.connect(master);o.start(t0);o.stop(t0+0.26);
+ o.frequency.exponentialRampToValueAtTime(f*(2.1+Math.random()*0.9),t0+0.22+0.08*size);
+ var peak=(0.016+0.016*size)*(lights[lightIdx]==='night'?0.7:1);
+ og.gain.setValueAtTime(0,t0);og.gain.linearRampToValueAtTime(peak,t0+0.03);
+ og.gain.exponentialRampToValueAtTime(0.0001,t0+0.34+0.10*size);
+ o.connect(og);og.connect(master);o.start(t0);o.stop(t0+0.5);
 }
 function sfxPlip(vol){
  if(!soundOn||!AC)return;
  var t0=AC.currentTime+Math.random()*0.05;
  var o=AC.createOscillator(),og=AC.createGain();o.type='sine';
- o.frequency.setValueAtTime(680+Math.random()*160,t0);
- o.frequency.exponentialRampToValueAtTime(250,t0+0.07);
- og.gain.setValueAtTime(0,t0);og.gain.linearRampToValueAtTime(vol||0.045,t0+0.008);
- og.gain.exponentialRampToValueAtTime(0.0001,t0+0.09);
- o.connect(og);og.connect(master);o.start(t0);o.stop(t0+0.1);
+ o.frequency.setValueAtTime(520+Math.random()*90,t0);
+ o.frequency.exponentialRampToValueAtTime(210,t0+0.12);
+ og.gain.setValueAtTime(0,t0);og.gain.linearRampToValueAtTime(vol||0.035,t0+0.014);
+ og.gain.exponentialRampToValueAtTime(0.0001,t0+0.14);
+ o.connect(og);og.connect(master);o.start(t0);o.stop(t0+0.16);
 }
 // ============================== render ==============================
 var slowFrames=0;
@@ -381,7 +386,7 @@ function showCard(f){document.getElementById('cardName').textContent=f.sp.name;d
 cv.addEventListener('pointerdown',function(e){
  var x=e.clientX,y=e.clientY;
  ripples.push({x:x,y:y,r:6,a:0.75});
- sfxPlip(0.028);
+ sfxPlip(0.018);
  var all=fishes.slice();if(turtle)all.push(turtle);
  all.sort(function(a,b){return b.depth-a.depth});
  for(var i=0;i<all.length;i++){var f=all[i],L=f.len*W*(f.depth<0.85?0.8:1),hh=(IMG[f.kind].height/IMG[f.kind].width)*L;
@@ -391,13 +396,13 @@ cv.addEventListener('pointerdown',function(e){
  card.hidden=true;
  fishes.forEach(function(f){var d=Math.hypot(f.x-x,f.y-y);if(d<W*0.22){f.dart=0.8;f.tx=f.x+(f.x-x)*1.4;f.ty=f.y+(f.y-y)*0.7}});
 });
-document.getElementById('feedBtn').addEventListener('click',function(){feed();for(var pi=0;pi<4;pi++)(function(d){setTimeout(function(){sfxPlip(0.05)},d)})(pi*130)});
+document.getElementById('feedBtn').addEventListener('click',function(){feed();for(var pi=0;pi<4;pi++)(function(d){setTimeout(function(){sfxPlip(0.035)},d)})(pi*130)});
 document.getElementById('lightBtn').addEventListener('click',function(){lightIdx=(lightIdx+1)%3;this.textContent='Light · '+lights[lightIdx][0].toUpperCase()+lights[lightIdx].slice(1)});
 document.getElementById('soundBtn').addEventListener('click',function(){
  if(!AC)initSound();
  if(AC.state==='suspended')AC.resume();
  soundOn=!soundOn;
- if(master)master.gain.linearRampToValueAtTime(soundOn?0.5:0,AC.currentTime+0.6);
+ if(master)master.gain.linearRampToValueAtTime(soundOn?0.45:0,AC.currentTime+1.4);
  this.textContent='Sound · '+(soundOn?'On':'Off');
 });
 // ============================== boot ==============================
